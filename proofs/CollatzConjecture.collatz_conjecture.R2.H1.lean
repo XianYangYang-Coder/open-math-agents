@@ -2,23 +2,15 @@ import OMAReductions.R_CollatzConjecture_collatz_conjecture_R2
 
 open CollatzConjecture
 
-private def hitsOne : ℕ → ℕ → Bool
-  | 0, n => n == 1
-  | k + 1, n => n == 1 || hitsOne k (collatzStep n)
+-- Compute a witness for each starting value, then check it in Lean's kernel.
+private def stoppingCount : Nat → Nat → Nat
+  | 0, _ => 0
+  | fuel + 1, n => if n = 1 then 0 else stoppingCount fuel (collatzStep n) + 1
 
-private theorem witness (k n : ℕ) (h : hitsOne k n = true) :
-    ∃ t, collatzStep^[t] n = 1 := by
-  induction k generalizing n with
-  | zero => exact ⟨0, by simpa [hitsOne] using h⟩
-  | succ k ih =>
-    simp only [hitsOne, Bool.or_eq_true, beq_iff_eq] at h
-    rcases h with rfl | h
-    · exact ⟨0, rfl⟩
-    · obtain ⟨t, ht⟩ := ih _ h
-      exact ⟨t + 1, by simpa [Function.iterate_succ_apply] using ht⟩
-
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 10000000 in
 theorem OMA.solution : OMA.R_CollatzConjecture_collatz_conjecture_R2.H1 := by
-  have verified : ∀ i : Fin 999, hitsOne 178 (i.val + 1) = true := by decide +kernel
+  have verified : ∀ i : Fin 1000, 0 < i.val →
+      (collatzStep^[stoppingCount 178 i.val]) i.val = 1 := by decide +kernel
   intro n hn hmax
-  have h := witness 178 _ (verified ⟨n - 1, by omega⟩)
-  simpa [Nat.sub_add_cancel hn] using h
+  exact ⟨stoppingCount 178 n, verified ⟨n, hmax⟩ hn⟩
